@@ -1,0 +1,51 @@
+/* LoRa receive*/
+  int packetSize = LoRa.parsePacket();
+  if (packetSize) {
+    String incoming = "";
+    while (LoRa.available()) incoming += (char)LoRa.read();
+
+    Serial.print("Received: ");
+    Serial.println(incoming);
+
+    if (incoming.indexOf("GROUP=02") == -1) {
+       Serial.println("Ignored other group packet");
+        LoRa.receive();
+    return;
+    } 
+
+    if (incoming.startsWith("ID=A")) {
+      sscanf(incoming.c_str(),
+             "ID=A GROUP=TESHAN Light=%d Temp=%f Hum=%f",
+             &Light, &Temperature, &Humidity);
+
+      gotA = true;
+      showA = true;
+      redrawCurrentScreen();
+      uploadSensors();
+      lastUpload = millis();
+    }
+
+    if (incoming.indexOf("GROUP=TESHAN") == -1) {
+      Serial.println("Ignored other group packet");
+      LoRa.receive();
+    return;
+    }
+
+    if (incoming.startsWith("ID=C")) {
+      char pumpStr[6] = {0};
+
+      sscanf(incoming.c_str(),
+             "ID=C GROUP=TESHAN Soil=%d Pump=%5s Flow=%f Total=%f",
+             &Soil, pumpStr, &Flow, &Total);
+
+      Pump = (String(pumpStr) == "ON");
+      gotC = true;
+
+      if (!gotA) showA = false;
+      redrawCurrentScreen();
+      uploadSensors();
+      lastUpload = millis();
+    }
+
+    LoRa.receive();
+  }
